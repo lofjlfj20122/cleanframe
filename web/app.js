@@ -1350,6 +1350,7 @@
   /**
    * 页内确认框。系统 confirm() 在 WebView 里样式不可控、还会打断手势，
    * 这里自己画一个，按钮顺序与 Android 一致（取消在左）。
+   * cancel 传 null 就变成只有一个按钮的提示框。
    */
   function confirmDialog({ title, body, ok = '确定', cancel = '取消', danger = false }) {
     return new Promise((resolve) => {
@@ -1361,11 +1362,15 @@
       if (body) box.append(el('p', 'dialog-body', body));
 
       const acts = el('div', 'dialog-acts');
-      const no = el('button', 'dialog-btn', cancel);
-      no.type = 'button';
+      if (cancel) {
+        const no = el('button', 'dialog-btn', cancel);
+        no.type = 'button';
+        no.addEventListener('click', () => done(false));
+        acts.append(no);
+      }
       const yes = el('button', 'dialog-btn' + (danger ? ' danger' : ' primary'), ok);
       yes.type = 'button';
-      acts.append(no, yes);
+      acts.append(yes);
       box.append(acts);
       layer.append(box);
       document.body.append(layer);
@@ -1385,7 +1390,6 @@
         }
       };
 
-      no.addEventListener('click', () => done(false));
       yes.addEventListener('click', () => done(true));
       layer.addEventListener('click', (e) => {
         if (e.target === layer) done(false);
@@ -1394,6 +1398,118 @@
       requestAnimationFrame(() => layer.classList.add('is-open'));
       yes.focus();
     });
+  }
+
+  /* ---------- 关于 / 检查更新 ---------- */
+
+  const REPO_SLUG = 'lofjlfj20122/cleanframe';
+  const REPO_URL = 'https://github.com/' + REPO_SLUG;
+  const REPO_RELEASES = REPO_URL + '/releases';
+
+  /**
+   * 取当前版本号。
+   *
+   * 必须优先问原生：CF.appInfo() 用的是 core.web.js 里的常量，
+   * 换版本时容易忘了同步；原生读的是安装包真实的 versionName，永远准。
+   */
+  function currentVersion() {
+    if (NATIVE && window.CleanFrame.appInfo) {
+      try {
+        const raw = window.CleanFrame.appInfo();
+        const info = typeof raw === 'string' ? JSON.parse(raw) : raw;
+        if (info && info.version) return String(info.version);
+      } catch (e) {}
+    }
+    const cf = CF.appInfo ? CF.appInfo() : null;
+    return (cf && cf.version) || '1.0.0';
+  }
+
+  function openExternal(url) {
+    if (NATIVE && window.CleanFrame.openUrl) {
+      try {
+        window.CleanFrame.openUrl(url);
+        return;
+      } catch (e) {}
+    }
+    window.open(url, '_blank', 'noopener');
+  }
+
+  /** 比较 1.2.10 与 1.2.9：按段比数字，不能直接字符串比 */
+  function compareVersion(a, b) {
+    const pa = String(a || '').split('.').map((x) => parseInt(x, 10) || 0);
+    const pb = String(b || '').split('.').map((x) => parseInt(x, 10) || 0);
+    const n = Math.max(pa.length, pb.length);
+    for (let i = 0; i < n; i += 1) {
+      const x = pa[i] || 0;
+      const y = pb[i] || 0;
+      if (x !== y) return x > y ? 1 : -1;
+    }
+    return 0;
+  }
+
+  async function fetchLatestRelease(timeoutMs) {
+    const ctl = new AbortController();
+    const timer = setTimeout(() => ctl.abort(), timeoutMs);
+    try {
+      const res = await fetch('https://api.github.com/repos/' + REPO_SLUG + '/releases/latest', {
+        headers: { Accept: 'application/vnd.github+json' },
+        signal: ctl.signal,
+      });
+      if (!res.ok) throw new Error('HTTP ' + res.status);
+      return await res.json();
+    } finally {
+      clearTimeout(timer);
+    }
+  }
+
+  /**
+   * 检查更新。APK 没法静默升级，所以这里只负责"告诉用户有没有新版本"，
+   * 真正的安装交给系统（用户点一下确认）。
+   * GitHub 在国内可能连不上，失败要给出人能懂的下一步，而不是干瞪眼。
+   */
+  async function checkUpdate() {
+    const btn = $('#checkUpdateBtn');
+    const hint = $('#updateHint');
+    if (btn && btn.getAttribute('aria-busy') === 'true') return;
+
+    const current = currentVersion();
+
+    if (btn) btn.setAttribute('aria-busy', 'true');
+    if (hint) hint.textContent = '正在检查…';
+
+    try {
+      const rel = await fetchLatestRelease(8000);
+      const latest = String(rel.tag_name || '').replace(/^v/i, '');
+      if (latest && compareVersion(latest, current) > 0) {
+        if (hint) hint.textContent = '有新版本 ' + latest;
+        const yes = await confirmDialog({
+          title: '发现新版本 ' + latest,
+          body: '当前是 ' + current + '。下载新版本后直接覆盖安装，设置和记录都会保留。',
+          ok: '去下载',
+          cancel: null,
+        });
+        if (yes) openExternal(REPO_RELEASES);
+      } else {
+        if (hint) hint.textContent = '已是最新 ' + current;
+        await confirmDialog({
+          title: '已是最新版本',
+          body: '当前 ' + current + '，不用更新。',
+          ok: '好',
+          cancel: null,
+        });
+      }
+    } catch (e) {
+      if (hint) hint.textContent = '检查失败，可打开项目主页';
+      const yes = await confirmDialog({
+        title: '检查更新失败',
+        body: '连不上 GitHub，多半是网络限制。可以直接打开项目主页看有没有新版本。',
+        ok: '打开项目主页',
+        cancel: null,
+      });
+      if (yes) openExternal(REPO_URL);
+    } finally {
+      if (btn) btn.setAttribute('aria-busy', 'false');
+    }
   }
 
   function openSettings() {
@@ -1467,6 +1583,9 @@
       $('#aboutLicenceBtn')?.setAttribute('aria-expanded', String(open));
     });
 
+    $('#aboutRepoBtn')?.addEventListener('click', () => openExternal(REPO_URL));
+    $('#checkUpdateBtn')?.addEventListener('click', checkUpdate);
+
     $('#settingsBtn').addEventListener('click', openSettings);
     $('#settingsBack').addEventListener('click', closeSettings);
 
@@ -1527,8 +1646,10 @@
       b.addEventListener('click', () => setThemeMode(b.dataset.mode));
     });
 
-    const info = CF.appInfo ? CF.appInfo() : null;
-    if (info && info.version) $('#versionText').textContent = info.version;
+    const ver = currentVersion();
+    $('#versionText').textContent = ver;
+    const hintNode = $('#updateHint');
+    if (hintNode) hintNode.textContent = '当前 ' + ver;
 
     $('#linkInput').addEventListener('keydown', (e) => {
       if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') runParse();

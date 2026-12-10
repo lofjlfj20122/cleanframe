@@ -1106,7 +1106,13 @@ public class MainActivity extends Activity {
 
         @JavascriptInterface
         public String appInfo() {
-            return "{\"name\":\"净帧\",\"version\":\"1.0.0\",\"native\":true}";
+            // 版本号从安装包读，别再硬编码：换版本时这里会自己跟上
+            String version = "1.0.0";
+            try {
+                version = getPackageManager().getPackageInfo(getPackageName(), 0).versionName;
+            } catch (Exception ignored) {
+            }
+            return "{\"name\":\"净帧\",\"version\":" + JSONObject.quote(version) + ",\"native\":true}";
         }
     }
 

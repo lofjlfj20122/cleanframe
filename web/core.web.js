@@ -94,7 +94,9 @@
     return base + (ext || '.mp4');
   }
 
-  var VERSION = '1.1.0';
+  // 浏览器模式的兜底版本号。App 里以原生读到的 versionName 为准，
+  // 这里只需要保持与 apk 版本大致同步即可。
+  var VERSION = '1.0.0';
 
   window.CF = {
     VERSION: VERSION,
