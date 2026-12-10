@@ -1,0 +1,80 @@
+净帧 · 发布清单（Git 已装好，只剩推送）
+════════════════════════════════════════
+
+已完成：
+  ✅ Git 2.56 已安装
+  ✅ GitHub CLI 2.106 已安装
+  ✅ 本地仓库已初始化，127 个文件已提交
+  ✅ 提交号 78c6b58
+  ✅ 工作区干净，无密钥无 APK
+  ✅ 真机验证：解析 996ms
+
+
+【第 1 步】新开一个 PowerShell 窗口
+────────────────────────────────────
+当前窗口读不到新装的 PATH，必须新开。
+
+  cd E:\deepseek\cleanframe
+
+
+【第 2 步】登录 GitHub（会开浏览器）
+────────────────────────────────────
+  gh auth login
+
+  依次选：
+    GitHub.com
+    HTTPS
+    Authenticate Git with your GitHub credentials?  → Y
+    Login with a web browser
+    然后复制屏幕上的 8 位码，在浏览器里粘贴
+
+没有 GitHub 账号就先去 https://github.com/signup 注册，很快。
+
+
+【第 3 步】推送（这一步做完就公开了）
+────────────────────────────────────
+  gh repo create cleanframe --public --source=. --push
+
+会自动建仓库、配置 remote、推上去。
+
+
+【第 4 步】发 Release，挂上 APK
+────────────────────────────────────
+  gh release create v1.0.0 "apk/净帧-1.0.0.apk" "apk/使用说明.txt" --title "净帧 1.0.0" --notes "抖音/快手无水印提取。本地解析，无广告，无登录，199 KB。"
+
+
+【第 5 步】关掉 Issues（避免变成客服）
+────────────────────────────────────
+  gh repo edit --disable-issues
+
+
+【可选】署名
+────────────────────────────────────
+提交作者现在是占位名 CleanFrame。想换成自己名字的话，
+推之前先执行这两行（推上去之后就改不了了）：
+
+  git config user.name "你的名字"
+  git config user.email "你的邮箱"
+  git commit --amend --reset-author --no-edit
+
+
+【推完之后】
+
+□ 去仓库页面确认 README 显示正常、截图能看
+□ 确认 LICENSE 在
+□ 传一份 APK 到蓝奏云，把链接补进 README「安装」小节
+  （GitHub 在国内下载慢，只当源码存档）
+
+
+【还有两件待确认】
+
+顶部那块大空白，手机上还有吗？
+设置里的开关，是绿色了吗？
+
+
+【遇到问题】
+
+把终端里的报错原文贴过来。
+gh auth login 卡住 → 检查浏览器有没有弹出来，或者手动打开
+                     https://github.com/login/device 粘贴那个码
+推送报 403          → 账号没权限，确认登录的是自己的账号

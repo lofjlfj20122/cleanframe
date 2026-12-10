@@ -1,0 +1,11 @@
+# 统一换行符，避免 Windows 上提交、Linux/macOS 上拉下来全是改动
+* text=auto
+
+# 二进制文件不做换行转换
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.apk binary
+*.idsig binary
+*.keystore binary
+*.jar binary
