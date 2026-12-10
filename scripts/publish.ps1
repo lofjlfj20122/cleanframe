@@ -80,7 +80,14 @@ if ($hasRelease) {
     Info 'v1.0.0 已存在，跳过'
 } else {
     Info '正在发布 v1.0.0 并上传安装包 …'
-    gh release create v1.0.0 'apk/净帧-1.0.0.apk' 'apk/使用说明.txt' `
+    # 用 ASCII 文件名上传：中文文件名经过 PowerShell → gh.exe 会被控制台编码吞掉，
+    # 变成 "-1.0.0.apk" 这种残名
+    $relDir = Join-Path $root 'tmp\rel'
+    New-Item -ItemType Directory -Force -Path $relDir | Out-Null
+    Copy-Item (Join-Path $root 'apk\净帧-1.0.0.apk') (Join-Path $relDir 'cleanframe-1.0.0.apk') -Force
+    Copy-Item (Join-Path $root 'apk\使用说明.txt') (Join-Path $relDir 'manual-zh.txt') -Force
+
+    gh release create v1.0.0 'tmp/rel/cleanframe-1.0.0.apk' 'tmp/rel/manual-zh.txt' `
         --title '净帧 1.0.0' `
         --notes '抖音 / 快手 无水印视频与图集提取。本地解析，无广告，无登录，199 KB。详见 README。' 2>&1 | ForEach-Object { Info $_ }
     if ($LASTEXITCODE -eq 0) { Ok 'Release 已发布' } else { No 'Release 失败（代码已推上去，不影响使用）' }
@@ -88,7 +95,8 @@ if ($hasRelease) {
 
 # ---------- 4. 关 Issues ----------
 Line
-gh repo edit --disable-issues *> $null
+# 注意：gh 没有 --disable-issues，只有 --enable-issues=false
+gh repo edit --enable-issues=false *> $null
 if ($LASTEXITCODE -eq 0) { Ok '已关闭 Issues（避免变成客服）' }
 
 # ---------- 5. 完成 ----------
