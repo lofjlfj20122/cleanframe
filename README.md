@@ -6,6 +6,9 @@
 - **解析在手机上完成**，链接和内容不经过任何第三方
 - **199 KB**，Android 6.0 起，装完就能用
 
+> 想改代码 / 接手维护？先看 [HANDBOOK.md](HANDBOOK.md) —— 里面有架构、数据流、
+> 踩过的坑和给 AI 的协作说明。
+
 ---
 
 ## 先说明这个项目的定位
@@ -178,6 +181,11 @@ node scripts\simulate-lookup.mjs
 ## 测试
 
 不依赖真机，全部可在电脑上跑。
+
+```bat
+node scripts\test-java.mjs        :: 91 项 JVM 断言
+node scripts\verify-apk.mjs       :: 10 项 APK 自检
+```
 
 | 套件 | 覆盖 | 项数 |
 | --- | --- | --- |
