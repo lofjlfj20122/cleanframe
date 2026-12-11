@@ -19,7 +19,25 @@ import { readEntries, readEntryData } from './zipkit.mjs';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const root = path.resolve(__dirname, '..');
-const apk = path.resolve(process.argv[2] || path.join(root, 'apk', '净帧-1.0.0.apk'));
+
+/**
+ * 找要检查的 APK：优先用命令行参数，否则取 apk/ 里最新的那个。
+ * 之前这里写死了 1.0.0，换个版本就报"找不到 APK"。
+ */
+function pickApk() {
+  const given = process.argv[2];
+  if (given) return path.resolve(given);
+  const dir = path.join(root, 'apk');
+  if (!fs.existsSync(dir)) return path.join(dir, '净帧-最新.apk');
+  const list = fs
+    .readdirSync(dir)
+    .filter((f) => f.toLowerCase().endsWith('.apk'))
+    .map((f) => ({ f, t: fs.statSync(path.join(dir, f)).mtimeMs }))
+    .sort((a, b) => b.t - a.t);
+  return path.join(dir, list[0] ? list[0].f : '净帧-最新.apk');
+}
+
+const apk = pickApk();
 
 const SDK = process.env.ANDROID_HOME || process.env.ANDROID_SDK_ROOT || 'E:\\android-sdk';
 const JDK = process.env.JAVA_HOME || 'E:\\android-sdk\\jdk\\jdk-17.0.21.1+2';
