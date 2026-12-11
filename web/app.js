@@ -403,13 +403,16 @@
       player.poster = item.cover || '';
       player.src = mediaUrl(item.video.cleanUrl, fileName);
       player.setAttribute('preload', 'auto');
+      // WebView 里原生全屏按钮点了没反应（没实现 onShowCustomView），
+      // 藏掉它，全屏统一走下面我们自己那个按钮
+      player.setAttribute('controlsList', 'nofullscreen');
       root.append(player);
       try {
         player.load();
       } catch (e) {}
 
       // 双击 / 点全屏按钮进沉浸式播放
-      player.addEventListener('dblclick', () => openPlayer(player.src, item.desc || '视频', player));
+      player.addEventListener('dblclick', () => openPlayer(player, item.desc || '视频'));
 
       const controls = el('div', 'controls');
       const qualityNote = el('span', 'controls-note');
@@ -449,7 +452,7 @@
       fullBtn.innerHTML =
         '<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">' +
         '<path d="M9 4H4v5M15 4h5v5M9 20H4v-5M15 20h5v-5"/></svg><span>全屏</span>';
-      fullBtn.addEventListener('click', () => openPlayer(player.src, item.desc || '视频', player));
+      fullBtn.addEventListener('click', () => openPlayer(player, item.desc || '视频'));
       controls.append(fullBtn);
 
       root.append(controls);
@@ -1239,48 +1242,51 @@
   /* ---------- 全屏播放器 ---------- */
 
   let fullPlayer = null;
-  let playerOrigin = null;
+  /** 记住视频原来在哪儿：{ parent, next }，退出全屏时按原样插回去 */
+  let playerHome = null;
 
-  function openPlayer(src, title, sourceEl) {
+  /**
+   * 打开全屏播放。
+   *
+   * 这里是把卡片里那个 <video> **移动** 到全屏容器，而不是新建一个。
+   * 早期版本走的是"新建 + v.src = src + v.play()"，结果进度、暂停状态、
+   * 已选清晰度全部丢失，点全屏等于从头再放一遍 —— 这就是当时反馈的 bug。
+   *
+   * 移动 DOM 节点时浏览器的播放状态是保留的，所以不需要任何同步逻辑。
+   */
+  function openPlayer(videoEl, title) {
+    if (!videoEl || fullPlayer) return;
     const root = $('#playerFull');
     const body = $('#playerBody');
-    $('#playerTitle').textContent = title || '';
-    playerOrigin = sourceEl ? sourceEl.getBoundingClientRect() : null;
 
-    let v = $('#playerBody video');
-    if (!v) {
-      v = el('video');
-      v.controls = true;
-      v.playsInline = true;
-      body.append(v);
-    }
-    v.src = src;
-    fullPlayer = v;
+    $('#playerTitle').textContent = title || '';
+    // 必须先量位置，再搬走，否则拿到的是搬走后的零尺寸
+    const r = videoEl.getBoundingClientRect();
+    playerHome = { parent: videoEl.parentNode, next: videoEl.nextSibling };
+
+    body.append(videoEl);
+    fullPlayer = videoEl;
 
     root.hidden = false;
     document.body.style.overflow = 'hidden';
 
     // 从卡片里那块视频的位置和尺寸长出来
-    if (playerOrigin) {
-      const r = playerOrigin;
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const dx = cx - window.innerWidth / 2;
-      const dy = cy - window.innerHeight / 2;
-      const sx = Math.max(0.3, r.width / window.innerWidth);
-      const sy = Math.max(0.3, r.height / Math.max(1, window.innerHeight - 120));
-      body.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
-      body.style.opacity = '0.5';
-    }
+    const dx = r.left + r.width / 2 - window.innerWidth / 2;
+    const dy = r.top + r.height / 2 - window.innerHeight / 2;
+    const sx = Math.max(0.3, r.width / window.innerWidth);
+    const sy = Math.max(0.3, r.height / Math.max(1, window.innerHeight - 120));
+    body.style.transition = 'none';
+    body.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
+    body.style.opacity = '0.5';
 
     requestAnimationFrame(() => {
+      body.style.transition = 'transform 0.28s cubic-bezier(0.2, 0, 0, 1), opacity 0.28s ease';
       requestAnimationFrame(() => {
         body.style.transform = 'translate(0, 0) scale(1)';
         body.style.opacity = '1';
         root.classList.add('is-open');
       });
     });
-    v.play().catch(() => {});
   }
 
   function closePlayer() {
@@ -1289,24 +1295,36 @@
     const body = $('#playerBody');
     root.classList.remove('is-open');
 
-    if (playerOrigin) {
-      const r = playerOrigin;
-      const cx = r.left + r.width / 2;
-      const cy = r.top + r.height / 2;
-      const dx = cx - window.innerWidth / 2;
-      const dy = cy - window.innerHeight / 2;
+    const v = fullPlayer;
+    const home = playerHome;
+    const r = v ? v.getBoundingClientRect() : null;
+
+    // 缩回卡片所在的位置
+    if (r) {
+      const dx = r.left + r.width / 2 - window.innerWidth / 2;
+      const dy = r.top + r.height / 2 - window.innerHeight / 2;
       const sx = Math.max(0.3, r.width / window.innerWidth);
       const sy = Math.max(0.3, r.height / Math.max(1, window.innerHeight - 120));
       body.style.transform = `translate(${dx}px, ${dy}px) scale(${sx}, ${sy})`;
       body.style.opacity = '0.4';
     }
 
-    if (fullPlayer) fullPlayer.pause();
     setTimeout(() => {
       root.hidden = true;
+      body.style.transition = '';
       body.style.transform = '';
       body.style.opacity = '';
       document.body.style.overflow = '';
+
+      // 搬回原位：播放状态和进度自然延续，不用手动同步
+      if (v && home && home.parent && home.parent.isConnected) {
+        home.parent.insertBefore(v, home.next);
+      } else if (v) {
+        // 列表已经重新渲染了，原位置没了，别让它后台继续响
+        v.pause();
+      }
+      fullPlayer = null;
+      playerHome = null;
     }, 240);
   }
 

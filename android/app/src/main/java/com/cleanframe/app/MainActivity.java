@@ -15,6 +15,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
+import android.view.View;
 import android.view.ViewGroup;
 import android.webkit.CookieManager;
 import android.webkit.DownloadListener;
@@ -75,6 +76,10 @@ public class MainActivity extends Activity {
     private WebView web;
     private FrameLayout rootView;
     private MediaProxy proxy;
+
+    /** 网页 video 全屏时占满屏幕的 View；null 表示当前不在全屏 */
+    private View fullscreenView;
+    private WebChromeClient.CustomViewCallback fullscreenCallback;
     private String startUrl = "";
     private final ExecutorService pool = Executors.newFixedThreadPool(3);
     private final AtomicInteger seq = new AtomicInteger();
@@ -150,6 +155,35 @@ public class MainActivity extends Activity {
             @Override
             public boolean onConsoleMessage(android.webkit.ConsoleMessage m) {
                 return true;
+            }
+
+            /**
+             * 网页里的 video 进入全屏（原生控件那个全屏按钮，或 JS 调 requestFullscreen）。
+             *
+             * 不实现这两个回调，WebView 里的全屏按钮点了就是没反应 ——
+             * 之前用户反馈的「全屏不了」就是这个原因。
+             * 这里把系统给的全屏 View 盖到根容器上，隐藏 WebView；退出时反过来。
+             */
+            @Override
+            public void onShowCustomView(View view, CustomViewCallback callback) {
+                if (fullscreenView != null) {
+                    // 已经有一个了，拒绝重复进入
+                    callback.onCustomViewHidden();
+                    return;
+                }
+                fullscreenView = view;
+                fullscreenCallback = callback;
+                if (view.getParent() != null && view.getParent() instanceof ViewGroup) {
+                    ((ViewGroup) view.getParent()).removeView(view);
+                }
+                rootView.addView(view, new FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
+                web.setVisibility(View.GONE);
+            }
+
+            @Override
+            public void onHideCustomView() {
+                exitFullscreen();
             }
         });
 
@@ -615,7 +649,6 @@ public class MainActivity extends Activity {
     }
 
     /* 外部唤起：分享进净帧 / 打开短链                                      */
-
     private void handleIntent(Intent intent) {
         if (intent == null) return;
         String text = null;
@@ -654,8 +687,37 @@ public class MainActivity extends Activity {
         if (storedTheme().isEmpty()) applyWindowTheme("");
     }
 
+    /**
+     * 退出网页 video 全屏：把系统给的 View 摘掉，WebView 显回来，
+     * 并回调 CustomViewCallback 通知网页（网页据此恢复内联播放）。
+     */
+    private void exitFullscreen() {
+        final View view = fullscreenView;
+        final WebChromeClient.CustomViewCallback cb = fullscreenCallback;
+        fullscreenView = null;
+        fullscreenCallback = null;
+        if (view != null && rootView != null) {
+            try {
+                rootView.removeView(view);
+            } catch (Exception ignored) {
+            }
+        }
+        if (web != null) web.setVisibility(View.VISIBLE);
+        if (cb != null) {
+            try {
+                cb.onCustomViewHidden();
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     @Override
     public void onBackPressed() {
+        // 网页视频正全屏时，返回键先退出全屏，而不是关页面
+        if (fullscreenView != null) {
+            exitFullscreen();
+            return;
+        }
         if (web == null) {
             super.onBackPressed();
             return;
@@ -684,6 +746,7 @@ public class MainActivity extends Activity {
     protected void onDestroy() {
         pool.shutdownNow();
         progressHandler.removeCallbacksAndMessages(null);
+        exitFullscreen();
         if (proxy != null) {
             proxy.stop();
             proxy = null;

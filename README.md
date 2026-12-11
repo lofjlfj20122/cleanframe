@@ -156,6 +156,13 @@ node scripts\simulate-lookup.mjs
 跨域 CDN 直连会被 Chromium 的 ORB 拦截（表现为封面正常、时长 0:00、点不播）。
 代理转发 `Range`，所以**视频不用等下载完就能拖动进度条**。
 
+**全屏播放**走的是「把卡片里那个 `<video>` 搬进全屏容器再搬回来」，
+不是新建一个元素重放。所以进度、暂停状态、已选清晰度都天然延续，不需要任何同步代码。
+（早期版本是新建 + 重新 play，点全屏等于从头再放一遍 —— 那是个 bug。）
+
+另外实现了 `WebChromeClient.onShowCustomView` / `onHideCustomView`：
+不实现这两个回调，WebView 里 video 的原生全屏按钮点了是没反应的。
+
 ### 安全
 
 - 只绑 `127.0.0.1`，路径带 128 位随机 token，每次启动重生成
@@ -191,6 +198,7 @@ node tools\shot\ui-save.mjs       :: 保存进度与失败处理
 node tools\shot\ui-topgap.mjs     :: 四种屏幕密度的顶部安全区
 node tools\shot\ui-zoom.mjs       :: 缩放、回弹、切图重置
 node tools\shot\ui-update.mjs     :: 检查更新的三种结果（有新版本 / 已最新 / 断网）
+node tools\shot\ui-player.mjs     :: 全屏播放要接着放（同一个 video、进度延续）
 ```
 
 ---

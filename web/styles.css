@@ -1209,6 +1209,11 @@ html[data-theme='black'] .is-loading .btn.solid .spin {
   width: 100%;
   height: 100%;
   max-height: 100%;
+  /* 这块是卡片里那个 <video> 被"搬"进来的，要把卡片样式清掉 */
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  aspect-ratio: auto;
   object-fit: contain;
   background: #000;
 }
