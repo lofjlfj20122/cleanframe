@@ -183,7 +183,7 @@ await sleep(200);
 
 // 解析
 await page.evaluate(() => {
-  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7717185394551355385';
+  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7665930064613199114';
 });
 await page.click('#parseBtn');
 await page.waitForFunction(() => !!document.querySelector('.result .result-title'), { timeout: 45000 });

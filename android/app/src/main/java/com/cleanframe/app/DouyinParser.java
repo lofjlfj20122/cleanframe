@@ -532,12 +532,19 @@ public final class DouyinParser {
             JSONObject v = new JSONObject();
             v.put("uri", uri);
 
-            // 优先用 play_addr.url_list 里的直链：它本身就是无水印的，
-            // 而且和作品真实清晰度一致，不会像 ratio=1080p 那样勉强凑档。
+            // play_addr.url_list 现在返回的是带水印的 playwm 链接，不能再直接当 cleanUrl。
+            // 优先用 bit_rate 档位（真实分辨率的无水印直链）；没有就用 /play/ 接口
+            // （把 playwm 换成 play 即为无水印源）；两者都没有才退回原链接。
             String direct = isImages ? "" : pickUrl(playAddr == null ? null : playAddr.optJSONArray("url_list"));
             String hd = isImages ? "" : bestBitRateUrl(video);
 
-            v.put("cleanUrl", !hd.isEmpty() ? hd : !direct.isEmpty() ? direct : play(uri, "1080p"));
+            String clean = "";
+            if (!hd.isEmpty() && !hd.contains("/playwm/")) clean = hd;
+            if (clean.isEmpty() && !direct.isEmpty() && !direct.contains("/playwm/")) clean = direct;
+            if (clean.isEmpty()) clean = play(uri, "1080p");
+            if (clean.isEmpty()) clean = direct;
+
+            v.put("cleanUrl", clean);
             v.put("watermarkUrl", wmUrl);
             v.put("fallbackUrl", wmUrl.replace("/playwm/", "/play/").replaceAll("ratio=\\d+p", "ratio=1080p"));
             JSONArray ratios = new JSONArray();
@@ -598,6 +605,8 @@ public final class DouyinParser {
             JSONArray list = pa.optJSONArray("url_list");
             String url = pickUrl(list);
             if (url.isEmpty()) continue;
+            // 带水印的地址不能当无水印档位
+            if (url.contains("/playwm/")) continue;
             int w = pa.optInt("width", 0);
             int h = pa.optInt("height", 0);
             int score = Math.min(w, h);
@@ -614,7 +623,8 @@ public final class DouyinParser {
         return pickBitRateUrl(video, true);
     }
 
-    static String play(String uri, String ratio) {        if (uri == null || uri.isEmpty()) return "";
+    static String play(String uri, String ratio) {
+        if (uri == null || uri.isEmpty()) return "";
         try {
             return "https://aweme.snssdk.com/aweme/v1/play/?line=0&ratio="
                     + URLEncoder.encode(ratio, "UTF-8") + "&video_id=" + URLEncoder.encode(uri, "UTF-8");

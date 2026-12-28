@@ -52,8 +52,24 @@
   function setThemeMode(mode) {
     const next = THEMES.includes(mode) ? mode : 'system';
     localStorage.setItem(THEME_KEY, next);
+    // 原生侧也存一份：换端口时 localStorage 会失效，这份不会
+    if (NATIVE && window.CleanFrame.setTheme) {
+      try {
+        window.CleanFrame.setTheme(next === 'system' ? (resolveTheme('system') === 'dark' ? 'dark' : 'light') : next);
+      } catch (e) {}
+    }
     applyTheme(next);
     syncThemeChoices();
+  }
+
+  /** 从原生 SharedPreferences 读主题（localStorage 失效时的兜底） */
+  function readNativeTheme() {
+    if (!NATIVE || !window.CleanFrame.getTheme) return '';
+    try {
+      return window.CleanFrame.getTheme() || '';
+    } catch (e) {
+      return '';
+    }
   }
 
   function syncThemeChoices() {
@@ -64,7 +80,18 @@
   }
 
   function initTheme() {
-    applyTheme(localStorage.getItem(THEME_KEY) || 'system');
+    let saved = localStorage.getItem(THEME_KEY);
+    if (!saved) {
+      // localStorage 没存（origin 变了）→ 从原生兜底读
+      const native = readNativeTheme();
+      if (native === 'light' || native === 'dark' || native === 'black') {
+        saved = native;
+        try {
+          localStorage.setItem(THEME_KEY, native);
+        } catch (e) {}
+      }
+    }
+    applyTheme(saved || 'system');
     if (window.matchMedia) {
       window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
         if ((localStorage.getItem(THEME_KEY) || 'system') === 'system') applyTheme('system');
@@ -206,6 +233,11 @@
       setHint(Math.round(performance.now() - t0) + ' ms', 6000);
       addHistory(data.item);
       localStorage.setItem(QUERY_KEY, input);
+      if (NATIVE && window.CleanFrame.kvSet) {
+        try {
+          window.CleanFrame.kvSet(QUERY_KEY, input);
+        } catch (e) {}
+      }
     } catch (e) {
       clearInterval(stepTimer);
       $('#results').replaceChildren();
@@ -640,10 +672,28 @@
 
   function loadHistory() {
     try {
-      const list = JSON.parse(localStorage.getItem(HISTORY_KEY) || '[]');
+      let raw = localStorage.getItem(HISTORY_KEY);
+      // localStorage 空（换 origin 了）→ 从原生兜底读
+      if (!raw && NATIVE && window.CleanFrame.kvGet) {
+        try {
+          raw = window.CleanFrame.kvGet(HISTORY_KEY) || null;
+          if (raw) localStorage.setItem(HISTORY_KEY, raw);
+        } catch (e) {}
+      }
+      const list = JSON.parse(raw || '[]');
       return Array.isArray(list) ? list : [];
     } catch (e) {
       return [];
+    }
+  }
+
+  function saveHistory(list) {
+    const raw = JSON.stringify(list.slice(0, 8));
+    localStorage.setItem(HISTORY_KEY, raw);
+    if (NATIVE && window.CleanFrame.kvSet) {
+      try {
+        window.CleanFrame.kvSet(HISTORY_KEY, raw);
+      } catch (e) {}
     }
   }
 
@@ -657,7 +707,7 @@
         at: Date.now(),
       });
     }
-    localStorage.setItem(HISTORY_KEY, JSON.stringify(list.slice(0, 8)));
+    saveHistory(list);
     renderHistory();
   }
 
@@ -1339,9 +1389,37 @@
 
   const PREF_KEY = 'cf.prefs.v1';
 
+  /**
+   * 设置持久化。
+   *
+   * localStorage 按 origin 隔离，本地服务端口一变就全丢。
+   * 所以除了 localStorage 之外，原生侧（SharedPreferences）也存一份：
+   * 启动时从原生读回来补进 localStorage，写入时两边都写。
+   */
+  function readNativePrefs() {
+    if (!NATIVE || !window.CleanFrame.getPrefs) return null;
+    try {
+      const raw = window.CleanFrame.getPrefs();
+      if (!raw || raw === '{}') return null;
+      return JSON.parse(raw);
+    } catch (e) {
+      return null;
+    }
+  }
+
+  function writeNativePrefs(obj) {
+    if (!NATIVE || !window.CleanFrame.setPrefs) return;
+    try {
+      window.CleanFrame.setPrefs(JSON.stringify(obj));
+    } catch (e) {}
+  }
+
   function loadPrefs() {
     try {
-      const p = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+      const local = JSON.parse(localStorage.getItem(PREF_KEY) || '{}');
+      // 原生那份是兜底：localStorage 空（换了 origin）时用它补回来
+      const hasLocal = Object.keys(local).length > 0;
+      const p = hasLocal ? local : readNativePrefs() || {};
       return { autoPaste: p.autoPaste !== false, confirmDel: p.confirmDel !== false };
     } catch (e) {
       return { autoPaste: true, confirmDel: true };
@@ -1350,6 +1428,7 @@
 
   function savePrefs(p) {
     localStorage.setItem(PREF_KEY, JSON.stringify(p));
+    writeNativePrefs(p);
   }
 
   function syncPrefsUI() {
@@ -1567,6 +1646,14 @@
 
   function boot() {
     initTheme();
+    // 启动就把设置同步一遍：localStorage 可能因为端口变化丢了，
+    // 这里从原生兜底读回来并回写 localStorage，后面各处读到的才一致
+    const initialPrefs = loadPrefs();
+    try {
+      if (!localStorage.getItem(PREF_KEY)) {
+        localStorage.setItem(PREF_KEY, JSON.stringify(initialPrefs));
+      }
+    } catch (e) {}
     renderHistory();
 
     $('#parseBtn').addEventListener('click', runParse);
@@ -1682,7 +1769,13 @@
       return;
     }
 
-    const last = localStorage.getItem(QUERY_KEY);
+    let last = localStorage.getItem(QUERY_KEY);
+    if (!last && NATIVE && window.CleanFrame.kvGet) {
+      try {
+        last = window.CleanFrame.kvGet(QUERY_KEY) || '';
+        if (last) localStorage.setItem(QUERY_KEY, last);
+      } catch (e) {}
+    }
     if (last) $('#linkInput').value = last;
 
     // 告诉原生"上次解析的是哪一条"，让它在后台先把那一部作品预取好，

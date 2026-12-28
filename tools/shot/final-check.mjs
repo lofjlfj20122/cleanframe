@@ -2,6 +2,8 @@
  * final-check.mjs — 最终验收：真实页面 + 抖音/快手三条链路 + 四主题截图
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -14,7 +16,7 @@ const require = createRequire(import.meta.url);
 const OUT = 'E:/deepseek/cleanframe/tmp/final';
 fs.mkdirSync(OUT, { recursive: true });
 
-const buf = fs.readFileSync('E:/deepseek/cleanframe/apk/净帧-1.0.0.apk');
+const buf = fs.readFileSync(latestApk());
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'final56789abc';
 const asset = (p) => {
@@ -145,7 +147,7 @@ await page.evaluate(() => {
 await sleep(200);
 
 const cases = [
-  { name: '抖音视频', url: 'https://www.douyin.com/video/7717185394551355385', expectType: 'video', tag: 'douyin' },
+  { name: '抖音视频', url: 'https://www.douyin.com/video/7665930064613199114', expectType: 'video', tag: 'douyin' },
   { name: '抖音图文', url: 'https://www.douyin.com/note/7680883233307342947', expectType: 'images', tag: 'note' },
   { name: '快手视频', url: 'https://v.kuaishou.com/q98sFt', expectType: 'video', tag: 'kuaishou' },
   {

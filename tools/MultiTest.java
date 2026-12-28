@@ -6,7 +6,7 @@ public final class MultiTest {
         String[][] cases = args.length > 0
                 ? new String[][]{{args[0], "any"}}
                 : new String[][]{
-                        {"https://www.douyin.com/video/7717185394551355385", "video"},
+                        {"https://www.douyin.com/video/7665930064613199114", "video"},
                         {"https://www.douyin.com/note/7680883233307342947", "images"},
                         {"https://v.kuaishou.com/q98sFt", "video"},
                 };

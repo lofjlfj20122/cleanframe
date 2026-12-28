@@ -8,6 +8,8 @@
  * 这里就验证：同一个元素、进度延续、退出后还在原来的位置。
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -18,7 +20,7 @@ import * as core from '../../web/core.mjs';
 
 const require = createRequire(import.meta.url);
 
-const buf = fs.readFileSync('E:/deepseek/cleanframe/apk/净帧-1.0.2.apk');
+const buf = fs.readFileSync(latestApk());
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'player1';
 const asset = (p) => {
@@ -145,7 +147,7 @@ await sleep(300);
 
 /* 解析一个真实视频作品 */
 await page.evaluate(() => {
-  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7717185394551355385';
+  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7665930064613199114';
 });
 await page.click('#parseBtn');
 await page.waitForFunction(() => document.querySelectorAll('video.player').length > 0, { timeout: 60000 });

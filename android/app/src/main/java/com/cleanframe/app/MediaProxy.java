@@ -50,6 +50,15 @@ public final class MediaProxy {
             "yximgs.com", "kwaicdn.com", "chenzhongtech.com", "kuaishouzt.com"
     };
 
+    /**
+     * 固定首选端口。
+     *
+     * localStorage 是按 origin（协议+主机+端口）隔离的。以前每次启动都用
+     * ServerSocket(0) 拿随机端口，页面 origin 每次都变，设置（主题、开关、
+     * 历史记录）下一次打开就全部丢失。固定端口后 origin 稳定，设置才存得住。
+     */
+    public static final int PREFERRED_PORT = 17837;
+
     private final AssetSource assets;
     private final String token;
     private final SecureRandom random = new SecureRandom();
@@ -64,9 +73,9 @@ public final class MediaProxy {
 
     /* 生命周期                                                            */
 
-    /** 启动并返回实际端口；只绑定 127.0.0.1 */
+    /** 启动并返回实际端口；只绑定 127.0.0.1。先试固定端口，被占用才退回随机端口。 */
     public int start() throws IOException {
-        server = new ServerSocket(0, 16, InetAddress.getByName("127.0.0.1"));
+        server = bindPreferFixed(PREFERRED_PORT);
         running = true;
         int port = server.getLocalPort();
         acceptor = new Thread(new Runnable() {
@@ -78,6 +87,22 @@ public final class MediaProxy {
         acceptor.setDaemon(true);
         acceptor.start();
         return port;
+    }
+
+    private static ServerSocket bindPreferFixed(int preferred) throws IOException {
+        InetAddress loopback = InetAddress.getByName("127.0.0.1");
+        try {
+            ServerSocket s = new ServerSocket();
+            s.setReuseAddress(true);
+            s.bind(new java.net.InetSocketAddress(loopback, preferred), 16);
+            return s;
+        } catch (IOException e) {
+            // 端口被别的进程占了（或者刚退出还没释放）——退回随机端口，别让 App 起不来
+            ServerSocket s = new ServerSocket();
+            s.setReuseAddress(true);
+            s.bind(new java.net.InetSocketAddress(loopback, 0), 16);
+            return s;
+        }
     }
 
     public void stop() {

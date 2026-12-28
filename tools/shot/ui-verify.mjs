@@ -5,6 +5,8 @@
  * 每个断言都顺便存一张图，颜色值直接从计算样式里读。
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -13,7 +15,7 @@ import { readEntries, readEntryData } from '../../scripts/zipkit.mjs';
 const OUT = 'E:/deepseek/cleanframe/tmp/verify';
 fs.mkdirSync(OUT, { recursive: true });
 
-const buf = fs.readFileSync('E:/deepseek/cleanframe/apk/净帧-1.0.0.apk');
+const buf = fs.readFileSync(latestApk());
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'verifyui';
 const asset = (p) => {

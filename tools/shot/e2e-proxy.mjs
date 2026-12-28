@@ -152,7 +152,7 @@ await page.goto(pageUrl, { waitUntil: 'networkidle2' });
 await sleep(400);
 await page.evaluate(() => {
   localStorage.clear();
-  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7717185394551355385';
+  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7665930064613199114';
 });
 await page.click('#parseBtn');
 

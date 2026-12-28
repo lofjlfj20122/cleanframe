@@ -4,6 +4,8 @@
  * 用 CDP 的 Input.dispatchTouchEvent 发真实触摸事件，比合成 PointerEvent 更接近手机。
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -16,7 +18,7 @@ const require = createRequire(import.meta.url);
 const OUT = 'E:/deepseek/cleanframe/tmp/check2';
 fs.mkdirSync(OUT, { recursive: true });
 
-const APK = 'E:/deepseek/cleanframe/apk/净帧-1.0.0.apk';
+const APK = latestApk();
 const buf = fs.readFileSync(APK);
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'check2abc';

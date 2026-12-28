@@ -2,6 +2,8 @@
  * ui-anim.mjs — 验证查看器/播放器的动画与基本功能
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -14,7 +16,7 @@ const require = createRequire(import.meta.url);
 const OUT = 'E:/deepseek/cleanframe/tmp/anim';
 fs.mkdirSync(OUT, { recursive: true });
 
-const buf = fs.readFileSync('E:/deepseek/cleanframe/apk/净帧-1.0.0.apk');
+const buf = fs.readFileSync(latestApk());
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'anim123456';
 const asset = (p) => {
@@ -224,7 +226,7 @@ check('收起后完全隐藏', st.hidden);
 
 /* ---------- 视频播放器 ---------- */
 await page.evaluate(() => {
-  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7717185394551355385';
+  document.querySelector('#linkInput').value = 'https://www.douyin.com/video/7665930064613199114';
 });
 await page.click('#parseBtn');
 await page.waitForFunction(() => !!document.querySelector('video.player'), { timeout: 45000 });

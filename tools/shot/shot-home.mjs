@@ -2,6 +2,8 @@
  * shot-home.mjs — 主页与结果页截图，用于人工核对视觉
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -14,7 +16,7 @@ const require = createRequire(import.meta.url);
 const OUT = 'E:/deepseek/cleanframe/tmp/shots';
 fs.mkdirSync(OUT, { recursive: true });
 
-const buf = fs.readFileSync('E:/deepseek/cleanframe/apk/净帧-1.0.0.apk');
+const buf = fs.readFileSync(latestApk());
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'shothome';
 const asset = (p) => {

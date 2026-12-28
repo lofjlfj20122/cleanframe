@@ -4,7 +4,7 @@ package com.cleanframe.app;
 public final class MatrixTest {
     public static void main(String[] args) throws Exception {
         String[][] cases = {
-                {"https://www.douyin.com/video/7717185394551355385", "douyin", "video"},
+                {"https://www.douyin.com/video/7665930064613199114", "douyin", "video"},
                 {"https://www.douyin.com/note/7680883233307342947", "douyin", "images"},
                 {"https://v.kuaishou.com/q98sFt", "kuaishou", "video"},
                 {"https://c.kuaishou.com/fw/photo/3xn9yueguabs5ue?photoId=3xn9yueguabs5ue&subBiz=PHOTO", "kuaishou", "images"},

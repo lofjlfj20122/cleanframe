@@ -3,6 +3,8 @@
  * 直接用 APK 里打包的页面，确保改的是最终产物。
  */
 import puppeteer from 'puppeteer-core';
+import { latestApk } from './latest-apk.mjs';
+
 import fs from 'node:fs';
 import path from 'node:path';
 import http from 'node:http';
@@ -15,7 +17,7 @@ const require = createRequire(import.meta.url);
 const OUT = 'E:/deepseek/cleanframe/tmp/ui';
 fs.mkdirSync(OUT, { recursive: true });
 
-const buf = fs.readFileSync('E:/deepseek/cleanframe/apk/净帧-1.0.0.apk');
+const buf = fs.readFileSync(latestApk());
 const entries = new Map(readEntries(buf).map((e) => [e.name, e]));
 const TOKEN = 'both3456789abcdef';
 const asset = (p) => {
@@ -136,7 +138,7 @@ await page.evaluate(() => localStorage.clear());
 await sleep(400);
 
 const cases = [
-  { name: '视频', url: 'https://www.douyin.com/video/7717185394551355385', expect: 'video' },
+  { name: '视频', url: 'https://www.douyin.com/video/7665930064613199114', expect: 'video' },
   { name: '图文', url: 'https://www.douyin.com/note/7680883233307342947', expect: 'images' },
 ];
 

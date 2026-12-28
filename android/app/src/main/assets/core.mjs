@@ -163,6 +163,8 @@ export function normalizeItem(item) {
       const pa = (r && r.play_addr) || {};
       const u = pickUrl(pa.url_list);
       if (!u) continue;
+      // 带水印的地址不能当无水印档位
+      if (u.includes('/playwm/')) continue;
       const w = Number(pa.width) || 0;
       const h = Number(pa.height) || 0;
       const score = Math.min(w, h) || w || h;

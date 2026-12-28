@@ -91,6 +91,9 @@ public final class SelfTest {
         check("带无水印地址", json.contains("aweme/v1/play/?"), null);
         check("带封面", json.contains("\"cover\":\"http"), null);
         check("带作者", json.contains("\"nickname\":\""), null);
+        // 回归：play_addr.url_list 现在返回 playwm，不能再被当成 cleanUrl
+        String clean = json.contains("\"cleanUrl\":\"") ? json.split("\"cleanUrl\":\"")[1].split("\"")[0] : "";
+        check("cleanUrl 不含 playwm", !clean.contains("playwm"), clean.substring(0, Math.min(60, clean.length())));
         String type = json.contains("\"type\":\"images\"") ? "images" : "video";
         System.out.println("    作品类型：" + type);
     }

@@ -1167,6 +1167,45 @@ public class MainActivity extends Activity {
             });
         }
 
+        /** 读取上次保存的主题（localStorage 失效时的兜底） */
+        @JavascriptInterface
+        public String getTheme() {
+            return storedTheme();
+        }
+
+        /**
+         * 设置持久化的原生兜底。
+         *
+         * localStorage 是按 origin 隔离的：本地服务端口一变，页面 origin 就变，
+         * 之前存的设置就读不到了。固定端口（PREFERRED_PORT）能解决绝大多数情况，
+         * 但端口被占用时会退回随机端口——所以再存一份在 SharedPreferences 里，
+         * 页面启动时从这儿读回来，保证设置不会丢。
+         */
+        @JavascriptInterface
+        public String getPrefs() {
+            return getSharedPreferences(CF_PREFS, MODE_PRIVATE).getString("prefs", "{}");
+        }
+
+        @JavascriptInterface
+        public void setPrefs(String json) {
+            if (json == null || json.length() > 4000) return;
+            getSharedPreferences(CF_PREFS, MODE_PRIVATE).edit().putString("prefs", json).apply();
+        }
+
+        /** 通用键值兜底：主题、历史记录、上次查询都走这里 */
+        @JavascriptInterface
+        public String kvGet(String key) {
+            if (key == null || key.isEmpty()) return "";
+            return getSharedPreferences(CF_PREFS, MODE_PRIVATE).getString("kv_" + key, "");
+        }
+
+        @JavascriptInterface
+        public void kvSet(String key, String value) {
+            if (key == null || key.isEmpty() || value == null) return;
+            if (value.length() > 20000) return;
+            getSharedPreferences(CF_PREFS, MODE_PRIVATE).edit().putString("kv_" + key, value).apply();
+        }
+
         @JavascriptInterface
         public String appInfo() {
             // 版本号从安装包读，别再硬编码：换版本时这里会自己跟上
