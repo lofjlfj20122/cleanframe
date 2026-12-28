@@ -502,6 +502,16 @@ html[data-theme='black'] .is-loading .btn.solid .spin {
   object-fit: contain;
 }
 
+/* 竖屏视频按自己的比例显示，不再硬塞进 16:9 的框里 */
+.player.is-portrait {
+  width: auto;
+  height: min(60vh, 520px);
+  max-width: 100%;
+  margin-left: auto;
+  margin-right: auto;
+  aspect-ratio: 9 / 16;
+}
+
 .controls {
   display: flex;
   align-items: center;

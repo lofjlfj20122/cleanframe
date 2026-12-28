@@ -438,6 +438,15 @@
       // WebView 里原生全屏按钮点了没反应（没实现 onShowCustomView），
       // 藏掉它，全屏统一走下面我们自己那个按钮
       player.setAttribute('controlsList', 'nofullscreen');
+      // 竖屏视频按自己的比例显示，不在 16:9 的框里留大片黑边
+      const applyOrientation = (w, h) => {
+        if (!w || !h) return;
+        player.classList.toggle('is-portrait', h > w);
+      };
+      if (item.width && item.height) applyOrientation(item.width, item.height);
+      player.addEventListener('loadedmetadata', () => {
+        applyOrientation(player.videoWidth, player.videoHeight);
+      });
       root.append(player);
       try {
         player.load();
